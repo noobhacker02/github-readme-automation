@@ -1,153 +1,81 @@
-
-# 🤖 GitHub Profile README Auto-Update System
+# GitHub Profile README Auto-Update
 
 <div align="center">
+<img src="https://github.com/noobhacker02/github-readme-automation/blob/main/repo_automate.gif" alt="Demo of the automated featured projects section" width="100%">
 
-<img src="https://github.com/noobhacker02/github-readme-automation/blob/main/repo_automate.gif" alt="Git Reader Header Banner" width="100%">
-
-<br>
-
-![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
-
-<br>
-
-Automatically fetch and display your GitHub projects in your profile README.
-<br>
-<a href="#✨-features">Features</a> • <a href="#🚀-installation">Installation</a> • <a href="#🎨-customization">Customization</a> • <a href="#🛠️-manual-trigger">Manual Trigger</a>
-
 </div>
 
----
+A Python script and GitHub Actions workflow that keep a "Featured Projects" section of a GitHub profile README up to date. It lists your repositories that carry certain topics, as image cards with description, stars and language.
 
-## 🎯 Overview
+This is the code behind the profile of [noobhacker02](https://github.com/noobhacker02): it updates the README in the profile repo [`noobhacker02/noobhacker02`](https://github.com/noobhacker02/noobhacker02).
 
-This project automatically updates your GitHub profile README (e.g., `Your-Username/Your-Username`) with your latest projects based on repository topics/tags. It uses a GitHub Action to run a Python script daily, fetch your tagged projects, and commit the changes back to your README.
+![Resulting profile README](github-readme-automation.png)
 
-## ✨ Features
+## How it works
 
-* **🔄 Automatic Daily Updates:** Runs on a schedule (e.g., every day at midnight UTC).
-* **🏷️ Tag-Based Filtering:** Only displays repos with topics you define (e.g., `showcase`, `ai`, `rag`).
-* **🎨 Custom Image Support:** Automatically finds and uses a custom preview image (e.g., `RepoName.png`) from your project, or falls back to the standard GitHub OpenGraph image.
-* **📱 Mobile Responsive:** The generated HTML cards work perfectly on all devices.
-* **⏰ Last Updated Timestamp:** Shows exactly when the project list was last refreshed.
-* **🚀 Zero Maintenance:** Set it and forget it.
+1. A GitHub Action runs `update_projects.py` once a day (cron `0 0 * * *`, UTC). You can also run it manually (`workflow_dispatch`), and it runs on pushes to `main` that change `scripts/update_projects.py`.
+2. The script calls the GitHub API (`/users/<username>/repos`, up to 100 repos) and keeps repos whose topics include any of `TARGET_TAGS` (currently `rag`, `lln`, `showcase`, `ai`, `T`).
+3. Matches are sorted by stars, then by last update.
+4. For each repo it uses `<RepoName>.png` from that repo's `main` branch as the card image if it exists; otherwise it falls back to the GitHub OpenGraph preview image.
+5. It builds an HTML card per repo (title, image, matching topic badges, description, stars, language, link) plus a "Last updated" timestamp.
+6. It replaces everything between `<!--START_PROJECTS_LIST-->` and `<!--END_PROJECTS_LIST-->` in `README.md`.
+7. The workflow commits `README.md` as `github-actions[bot]` if it changed, retrying the push up to 5 times with a pull between attempts.
 
----
+## Repository contents
 
-## 🚀 Installation
+| Path | Purpose |
+|---|---|
+| `Code-folder/update_projects.py` | Fetches repos, filters by topic, renders cards, rewrites the README |
+| `Code-folder/update-readme.yml` | GitHub Actions workflow (schedule, manual, on script push) |
+| `Code-folder/requirements.txt` | Dependency: `requests==2.31.0` |
+| `repo_automate.gif`, `repo_automate.mp4`, `github-readme-automation.png` | Demo media |
+| `LICENSE` | MIT |
 
-You can set this up in your own GitHub profile in 5 minutes.
+`Code-folder/` is just where the files are stored here. In your profile repo they must live at the paths shown below.
 
-### Step 1: Create the File Structure in Your Profile Repo
+## Setup
 
-In your **profile repository** (the one named `Your-Username/Your-Username`), create the following folder and file structure:
+1. In your profile repo (`<username>/<username>`) create this layout:
+   ```
+   .github/workflows/update-readme.yml   <- Code-folder/update-readme.yml
+   scripts/update_projects.py            <- Code-folder/update_projects.py
+   requirements.txt                      <- Code-folder/requirements.txt
+   README.md
+   ```
+2. Add the two marker comments to `README.md` where the section should appear:
+   ```markdown
+   <!--START_PROJECTS_LIST-->
+   <!--END_PROJECTS_LIST-->
+   ```
+3. In `scripts/update_projects.py`, change `GITHUB_USERNAME` (it is set to `noobhacker02`) and `TARGET_TAGS` to your own.
+4. In the profile repo go to **Settings > Actions > General > Workflow permissions** and choose **Read and write permissions**.
+5. Add one of your target topics to each repo you want shown (repo page, gear icon next to "About", Topics).
+6. Run the workflow from the **Actions** tab (**Update README with Projects**, then **Run workflow**) or wait for the daily run.
 
+Optional: add a `<RepoName>.png` to the root of a repo's `main` branch to use a custom card image.
+
+### Run locally
+
+```bash
+pip install -r requirements.txt
+export GITHUB_TOKEN=<optional personal access token>   # raises the API rate limit
+python update_projects.py   # run from the folder whose README.md contains the markers
 ```
 
-Your-Username/
-├── .github/
-│   └── workflows/
-│       └── update-readme.yml  
-├── scripts/
-│   └── update\_projects.py  
-├── requirements.txt  
-└── README.md
+The script reads and writes `README.md` in the current directory.
 
-````
+## Configuration
 
-### Step 2: Add Project Markers to your `README.md`
+| Name | Where | Notes |
+|---|---|---|
+| `GITHUB_TOKEN` | environment variable | In Actions this is the built-in `secrets.GITHUB_TOKEN`; optional locally |
+| `GITHUB_USERNAME` | constant in script | Account whose repos are listed |
+| `TARGET_TAGS` | constant in script | Topics that select repos |
+| `cron` | workflow file | Change the schedule, for example `0 */6 * * *` for every 6 hours |
 
-In your `README.md` file, add these two HTML comments. The script will find these tags and replace everything between them.
+## License
 
-```markdown
-
-<!--START_PROJECTS_LIST-->
-<!--END_PROJECTS_LIST-->
-````
-
-### Step 3: Add the Code Files
-
-Copy the code from this repository into the files you just created:
-
-  * **`.github/workflows/update-readme.yml`:** [Copy the workflow code from this repo](https://www.google.com/search?q=link-to-your-workflow-file)
-  * **`scripts/update_projects.py`:** [Copy the Python script from this repo](https://www.google.com/search?q=link-to-your-script-file)
-  * **`requirements.txt`:**
-    ```
-    requests==2.31.0
-    ```
-
-### Step 4: Configure GitHub Actions Permissions
-
-You must give the GitHub Action permission to write to your repository.
-
-1.  Go to your profile repository's **Settings** tab.
-2.  Navigate to **Actions** \> **General**.
-3.  Scroll down to **"Workflow permissions"**.
-4.  Select **"Read and write permissions"**.
-5.  Click **Save**.
-
-### Step 5: Tag Your Repositories
-
-For any project you want to appear on your README:
-
-1.  Go to that project's repository page.
-2.  Click the **⚙️ (gear icon)** next to the "About" section.
-3.  In the "Topics" field, add one of the tags you defined in the script (e.g., `showcase`, `ai`).
-4.  Click **"Save changes"**.
-
-That's it\! Your README will update on the next scheduled run or when you trigger it manually.
-
------
-
-## 🛠️ Manual Trigger
-
-You don't have to wait for the daily schedule to see your changes.
-
-1.  Go to your profile repository's **Actions** tab.
-2.  On the left, click **"Update README with Projects"**.
-3.  Click the **"Run workflow"** button on the right.
-
------
-
-## 🎨 Customization
-
-### Change Target Tags
-
-Edit `scripts/update_projects.py` to add or remove your desired tags:
-
-```python
-TARGET_TAGS = ["rag", "lln", "showcase", "ai", "your-custom-tag"]
-```
-
-### Change Update Frequency
-
-Edit `.github/workflows/update-readme.yml` and change the `cron` schedule:
-
-```yaml
-schedule:
-  # - cron: '0 0 * * *'  # Daily at midnight (Default)
-  - cron: '0 */6 * * *'  # Every 6 hours
-  # - cron: '0 0 * * 1'    # Every Monday
-```
-
-### Add Custom Preview Images
-
-For any project, you can add a custom image.
-
-1.  Create a preview image for your project (e.g., `My-Awesome-Project.png`).
-2.  The image name **must exactly match** your repository name.
-3.  Push this image to the `main` branch of *that project's* repository.
-
-The script will automatically find it and use it instead of the default GitHub preview.
-
------
-
-## 📜 License
-
-This project is licensed under the MIT License - see the `LICENSE` file for details.
-
-```
-MIT LICENSE
-```
+MIT, see [LICENSE](LICENSE).
